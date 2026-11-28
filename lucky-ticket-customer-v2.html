@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lucky Ticket — Win Big</title>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<style>
+:root{--navy:#0a0e27;--navy2:#0f1535;--navy3:#151c45;--purple:#6c3fc5;--purple2:#8b5cf6;--purple3:#a78bfa;--gold:#f59e0b;--gold2:#fbbf24;--text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;--success:#10b981;--danger:#ef4444;--card:rgba(21,28,69,0.95);--border:rgba(108,63,197,0.3);--radius:16px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-family:'Segoe UI',system-ui,sans-serif;background:var(--navy);color:var(--text);min-height:100vh}
+body{max-width:480px;margin:0 auto}
+.nav{position:sticky;top:0;z-index:100;background:rgba(10,14,39,0.97);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+.nav-logo{font-size:20px;font-weight:800;background:linear-gradient(135deg,var(--purple2),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-user{font-size:13px;color:var(--text2);display:flex;align-items:center;gap:8px}
+.coin-badge{background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);border-radius:20px;padding:4px 12px;font-size:13px;font-weight:700;color:var(--gold)}
+.page{display:none;padding:16px;padding-bottom:90px;animation:fadeIn .3s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.hero{text-align:center;padding:28px 0 20px}
+.hero-badge{display:inline-block;background:rgba(108,63,197,0.2);border:1px solid var(--border);border-radius:20px;padding:4px 14px;font-size:12px;color:var(--purple3);margin-bottom:14px}
+.hero h1{font-size:28px;font-weight:800;line-height:1.2;margin-bottom:10px}
+.hero h1 span{background:linear-gradient(135deg,var(--purple2),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{font-size:14px;color:var(--text2);margin-bottom:20px;line-height:1.6}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center}
+.stat-num{font-size:22px;font-weight:700;color:var(--purple2)}
+.stat-label{font-size:11px;color:var(--text2);margin-top:2px}
+.btn{padding:11px 22px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .2s;display:inline-flex;align-items:center;gap:8px}
+.btn-primary{background:linear-gradient(135deg,var(--purple),var(--purple2));color:#fff;box-shadow:0 4px 20px rgba(108,63,197,0.4)}
+.btn-primary:hover{transform:translateY(-1px)}
+.btn-gold{background:linear-gradient(135deg,var(--gold),#f97316);color:#111;font-weight:700}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text2)}
+.btn-block{width:100%;justify-content:center}
+.btn-sm{padding:7px 14px;font-size:13px;border-radius:8px}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-success{background:var(--success);color:#fff}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:14px}
+.card-title{font-size:15px;font-weight:600;margin-bottom:12px}
+.plan-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px;cursor:pointer;transition:all .25s}
+.plan-card:hover{border-color:var(--purple2);transform:translateY(-2px)}
+.plan-card.featured{border-color:var(--gold)}
+.plan-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.plan-name{font-size:15px;font-weight:600}
+.plan-prize{font-size:24px;font-weight:800;color:var(--gold)}
+.plan-fee{font-size:13px;color:var(--text2);margin-top:2px}
+.plan-badge{font-size:11px;padding:3px 10px;border-radius:20px;font-weight:600}
+.plan-badge.open{background:rgba(16,185,129,0.2);color:var(--success)}
+.plan-badge.closed{background:rgba(239,68,68,0.15);color:var(--danger)}
+.plan-badge.pending{background:rgba(245,158,11,0.15);color:var(--gold)}
+.plan-meta{display:flex;gap:14px;font-size:12px;color:var(--text2);margin-top:8px}
+.plan-progress{margin-top:8px;height:5px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden}
+.plan-progress-fill{height:100%;background:linear-gradient(90deg,var(--purple),var(--purple2));border-radius:3px;transition:width .5s}
+.form-group{margin-bottom:14px}
+.form-label{font-size:12px;color:var(--text2);margin-bottom:5px;display:block;font-weight:500}
+.form-input{width:100%;background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:10px;padding:11px 13px;font-size:14px;color:var(--text);outline:none;transition:border-color .2s}
+.form-input:focus{border-color:var(--purple2)}
+.form-input::placeholder{color:var(--text3)}
+.form-error{font-size:12px;color:var(--danger);margin-top:4px}
+.ticket{background:linear-gradient(135deg,var(--navy2),var(--navy3));border:1.5px dashed rgba(108,63,197,0.5);border-radius:12px;padding:14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;position:relative;overflow:hidden}
+.ticket::before{content:'🎫';position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:40px;opacity:.08}
+.ticket-num{font-size:24px;font-weight:800;letter-spacing:4px;color:var(--purple2);font-family:monospace}
+.ticket-info{font-size:12px;color:var(--text2);text-align:right}
+.winner-banner{background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(108,63,197,0.15));border:1px solid var(--gold);border-radius:var(--radius);padding:18px;text-align:center;margin-bottom:14px}
+.winner-trophy{font-size:36px;margin-bottom:6px}
+.winner-name{font-size:17px;font-weight:700;color:var(--gold)}
+.notif{background:rgba(108,63,197,0.1);border-left:3px solid var(--purple2);border-radius:8px;padding:11px 13px;margin-bottom:8px}
+.notif-title{font-size:13px;font-weight:600}
+.notif-time{font-size:11px;color:var(--text3);margin-top:2px}
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:rgba(10,14,39,0.97);backdrop-filter:blur(12px);border-top:1px solid var(--border);display:flex;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0));z-index:100}
+.bnav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:5px 4px;color:var(--text3);font-size:10px}
+.bnav-item svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bnav-item.active{color:var(--purple2)}
+.badge{display:inline-block;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-green{background:rgba(16,185,129,0.15);color:var(--success)}
+.badge-gold{background:rgba(245,158,11,0.15);color:var(--gold)}
+.badge-purple{background:rgba(108,63,197,0.2);color:var(--purple3)}
+.badge-red{background:rgba(239,68,68,0.15);color:var(--danger)}
+.avatar{width:68px;height:68px;border-radius:50%;background:linear-gradient(135deg,var(--purple),var(--purple2));display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#fff;margin:0 auto 10px;border:3px solid var(--border)}
+.uid-box{background:rgba(108,63,197,0.1);border:1px solid var(--border);border-radius:10px;padding:11px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin-bottom:14px}
+.uid-label{font-size:11px;color:var(--text2)}
+.uid-val{font-size:15px;font-weight:700;letter-spacing:2px;color:var(--purple2)}
+.toast{position:fixed;top:65px;left:50%;transform:translateX(-50%) translateY(-10px);background:rgba(15,21,53,0.98);border:1px solid var(--border);border-radius:10px;padding:11px 18px;font-size:13px;z-index:999;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;backdrop-filter:blur(10px)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.spinner{width:36px;height:36px;border:2px solid var(--border);border-top-color:var(--purple2);border-radius:50%;animation:spin 1s linear infinite;margin:30px auto;display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:200;display:none;align-items:flex-end;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal-sheet{background:var(--navy2);border:1px solid var(--border);border-radius:24px 24px 0 0;padding:22px 18px;width:100%;max-width:480px;max-height:92vh;overflow-y:auto;animation:slideUp .3s ease}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 18px}
+.modal-title{font-size:17px;font-weight:700;margin-bottom:14px}
+.quiz-option{background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:10px;padding:12px 14px;cursor:pointer;margin-bottom:8px;transition:all .2s;font-size:14px}
+.quiz-option:hover{border-color:var(--purple2);background:rgba(108,63,197,0.1)}
+.quiz-option.correct{border-color:var(--success);background:rgba(16,185,129,0.1);color:var(--success)}
+.quiz-option.wrong{border-color:var(--danger);background:rgba(239,68,68,0.08);color:var(--danger)}
+.quiz-score{font-size:48px;font-weight:800;color:var(--gold);text-align:center;margin:14px 0 4px}
+.empty{text-align:center;padding:36px 20px;color:var(--text3)}
+.empty-icon{font-size:36px;margin-bottom:10px;opacity:.5}
+.upi-box{background:linear-gradient(135deg,rgba(16,185,129,0.1),rgba(108,63,197,0.1));border:1px solid rgba(16,185,129,0.3);border-radius:12px;padding:16px;margin-bottom:14px;text-align:center}
+.upi-id{font-size:16px;font-weight:700;color:var(--success);letter-spacing:1px;margin:8px 0}
+.history-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:13px}
+.history-row:last-child{border-bottom:none}
+.section-title{font-size:20px;font-weight:700;margin-bottom:4px}
+.section-sub{font-size:13px;color:var(--text2);margin-bottom:18px}
+.flex{display:flex}.items-center{align-items:center}.justify-between{justify-content:space-between}.gap-8{gap:8px}.gap-10{gap:10px}.text-center{text-align:center}.text-muted{color:var(--text2);font-size:13px}.text-xs{font-size:12px}.mt-8{margin-top:8px}.mt-12{margin-top:12px}.mt-16{margin-top:16px}.text-gold{color:var(--gold)}.text-green{color:var(--success)}.text-red{color:var(--danger)}.text-purple{color:var(--purple2)}.font-bold{font-weight:700}
+.pmt-step{background:rgba(108,63,197,0.08);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start}
+.pmt-step-num{width:28px;height:28px;background:var(--purple);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-logo">🎫 Lucky Ticket</div>
+  <div class="nav-user" id="navUser">
+    <button class="btn btn-outline btn-sm" onclick="showAuthPage('login')">Login</button>
+    <button class="btn btn-primary btn-sm" onclick="showAuthPage('register')">Join</button>
+  </div>
+</nav>
+<div class="toast" id="toast"></div>
+
+<!-- HOME PAGE -->
+<div class="page active" id="page-home">
+  <div class="hero">
+    <div class="hero-badge">🎯 Skill-Based Quiz Competition</div>
+    <h1>Join, Play & <span>Win Real Prizes</span></h1>
+    <p>Pay entry fee → Get ticket → Answer quiz → Win cash prize</p>
+    <div class="flex gap-8" style="justify-content:center;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="showAuthPage('register')">🚀 Join Now</button>
+      <button class="btn btn-outline" onclick="document.getElementById('plansSection').scrollIntoView({behavior:'smooth'})">View Plans</button>
+    </div>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-num" id="hst-users">—</div><div class="stat-label">Players</div></div>
+    <div class="stat-card"><div class="stat-num" id="hst-comps">—</div><div class="stat-label">Competitions</div></div>
+    <div class="stat-card"><div class="stat-num" id="hst-winners">—</div><div class="stat-label">Winners</div></div>
+    <div class="stat-card"><div class="stat-num" id="hst-active">—</div><div class="stat-label">Online Now</div></div>
+  </div>
+  <div id="latestWinnerDiv"></div>
+  <div id="plansSection">
+    <div class="section-title">Competition Plans</div>
+    <div class="section-sub">Pay entry fee → 20 players → Quiz → Winner gets prize</div>
+    <div id="homePlansList"><div class="spinner"></div></div>
+  </div>
+  <div class="card" style="margin-top:4px">
+    <div class="card-title">ℹ️ How It Works</div>
+    <div class="pmt-step"><div class="pmt-step-num">1</div><div class="text-muted">Register karo aur apna Player ID pao</div></div>
+    <div class="pmt-step"><div class="pmt-step-num">2</div><div class="text-muted">Plan choose karo aur UPI se entry fee pay karo</div></div>
+    <div class="pmt-step"><div class="pmt-step-num">3</div><div class="text-muted">UTR number submit karo → Admin verify karega → Ticket milega</div></div>
+    <div class="pmt-step"><div class="pmt-step-num">4</div><div class="text-muted">20 players hone pe quiz hoga → Top scorer wins!</div></div>
+    <div style="margin-top:12px;padding:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:8px;font-size:12px;color:var(--gold)">
+      ⚠️ Yeh ek skill-based quiz competition hai. Entry fee non-refundable hai. 18+ only.
+    </div>
+  </div>
+</div>
+
+<!-- AUTH PAGE -->
+<div class="page" id="page-auth">
+  <div style="max-width:360px;margin:20px auto">
+    <div class="text-center" style="margin-bottom:22px">
+      <div style="font-size:36px;margin-bottom:6px">🎫</div>
+      <div class="section-title" id="authTitle">Create Account</div>
+    </div>
+    <div id="registerForm">
+      <div class="form-group"><label class="form-label">Full Name</label><input class="form-input" id="regName" type="text" placeholder="Apna poora naam"></div>
+      <div class="form-group"><label class="form-label">Mobile Number</label><input class="form-input" id="regPhone" type="tel" placeholder="9XXXXXXXXX"></div>
+      <div class="form-group"><label class="form-label">Email Address</label><input class="form-input" id="regEmail" type="email" placeholder="email@example.com"></div>
+      <div class="form-group"><label class="form-label">Password (min 6 characters)</label><input class="form-input" id="regPass" type="password" placeholder="Password"><div class="form-error" id="regError"></div></div>
+      <button class="btn btn-primary btn-block" onclick="doRegister()">Create Account</button>
+      <div class="text-center mt-12 text-muted">Already registered? <span style="color:var(--purple2);cursor:pointer" onclick="showAuthPage('login')">Login</span></div>
+    </div>
+    <div id="loginForm" style="display:none">
+      <div class="form-group"><label class="form-label">Email</label><input class="form-input" id="loginEmail" type="email" placeholder="email@example.com"></div>
+      <div class="form-group"><label class="form-label">Password</label><input class="form-input" id="loginPass" type="password" placeholder="Password"><div class="form-error" id="loginError"></div></div>
+      <button class="btn btn-primary btn-block" onclick="doLogin()">Login</button>
+      <div class="text-center mt-12 text-muted">New user? <span style="color:var(--purple2);cursor:pointer" onclick="showAuthPage('register')">Register</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- COMPETITIONS PAGE -->
+<div class="page" id="page-competitions">
+  <div class="section-title">🎯 Open Competitions</div>
+  <div class="section-sub">Entry fee pay karo → Ticket pao → Quiz khelo → Jeeto!</div>
+  <div id="competitionsList"><div class="spinner"></div></div>
+</div>
+
+<!-- MY TICKETS PAGE -->
+<div class="page" id="page-tickets">
+  <div class="section-title">🎫 My Tickets</div>
+  <div class="section-sub">Aapki entries aur payment history</div>
+  <!-- PENDING PAYMENTS -->
+  <div id="pendingPaySection" style="display:none">
+    <div style="font-size:13px;font-weight:600;color:var(--warning);margin-bottom:8px">⏳ Pending Payments</div>
+    <div id="pendingPayList"></div>
+  </div>
+  <div id="myTicketsList"><div class="spinner"></div></div>
+</div>
+
+<!-- PROFILE PAGE -->
+<div class="page" id="page-profile">
+  <div class="card text-center">
+    <div class="avatar" id="profileAvatar">?</div>
+    <div style="font-size:17px;font-weight:700" id="profileName">—</div>
+    <div class="text-muted mt-8" id="profilePhone">—</div>
+    <div class="uid-box mt-12" onclick="copyUID()">
+      <div><div class="uid-label">Player ID</div><div class="uid-val" id="profileUID">—</div></div>
+      <div style="font-size:11px;color:var(--text3)">Tap to copy</div>
+    </div>
+    <div class="flex gap-8" style="justify-content:center;flex-wrap:wrap">
+      <span class="badge badge-green">✓ Active</span>
+      <span class="badge badge-gold" id="profileCoins">🪙 0 Coins</span>
+      <span class="badge badge-purple" id="profileWins">🏆 0 Wins</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">📊 Competition History</div>
+    <div id="compHistory"><div class="text-muted text-xs">Koi competition nahi kheli abhi tak.</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">🔔 Notifications</div>
+    <div id="notifList"><div class="text-muted text-xs">Koi notification nahi.</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">❓ Help & Support</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.7">
+      <strong style="color:var(--text)">Payment kaise kare?</strong><br>
+      UPI se pay karo → UTR number save karo → Competition join karo → UTR submit karo → Admin verify karega<br><br>
+      <strong style="color:var(--text)">Winner kaise banta hai?</strong><br>
+      20 players ke baad quiz hoga. Highest score winner.<br><br>
+      <strong style="color:var(--text)">Support Email:</strong><br>
+      <span style="color:var(--purple2)">shopindia4748396@gmail.com</span>
+    </div>
+  </div>
+  <button class="btn btn-outline btn-block" onclick="doLogout()" style="margin-top:8px">Sign Out</button>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav" id="bottomNav" style="display:none">
+  <div class="bnav-item active" onclick="switchTab('competitions','home')" id="bnav-home">
+    <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Home
+  </div>
+  <div class="bnav-item" onclick="switchTab('competitions','comps')" id="bnav-comps">
+    <svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>Compete
+  </div>
+  <div class="bnav-item" onclick="switchTab('tickets','tickets')" id="bnav-tickets">
+    <svg viewBox="0 0 24 24"><path d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>Tickets
+  </div>
+  <div class="bnav-item" onclick="switchTab('profile','profile')" id="bnav-profile">
+    <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Profile
+  </div>
+</div>
+
+<!-- PAYMENT MODAL -->
+<div class="modal-overlay" id="payModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">💳 Entry Fee Payment</div>
+    <div id="payModalContent"></div>
+  </div>
+</div>
+
+<!-- UTR SUBMIT MODAL -->
+<div class="modal-overlay" id="utrModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📋 Submit UTR Number</div>
+    <div id="utrModalContent"></div>
+  </div>
+</div>
+
+<!-- QUIZ MODAL -->
+<div class="modal-overlay" id="quizModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">🧠 Quiz Time!</div>
+    <div id="quizContent"></div>
+  </div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyD6AMNbkUgBIZgRrM6z8qXlpvo_q07g7cc",
+  authDomain: "luckyticket-f6fcc.firebaseapp.com",
+  projectId: "luckyticket-f6fcc",
+  storageBucket: "luckyticket-f6fcc.firebasestorage.app",
+  messagingSenderId: "311920974005",
+  appId: "1:311920974005:web:20c28779a011135466c6fc"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// ADMIN UPI
+const ADMIN_UPI = "amania499454kumargo@fam";
+const ADMIN_NAME = "Aman Kumar";
+
+let currentUser = null;
+let currentUserData = null;
+let activeTab = 'home';
+
+// AUTH LISTENER
+auth.onAuthStateChanged(async user => {
+  if (user) {
+    currentUser = user;
+    const doc = await db.collection('users').doc(user.uid).get();
+    if (doc.exists) {
+      currentUserData = doc.data();
+      if (currentUserData.blocked) { showToast('Account blocked. Contact support.', 'error'); await auth.signOut(); return; }
+      showLoggedIn();
+      loadHomeStats();
+      loadCompetitions();
+      loadMyTickets();
+      loadProfile();
+      db.collection('users').doc(user.uid).update({ lastSeen: firebase.firestore.FieldValue.serverTimestamp() });
+    }
+  } else {
+    currentUser = null; currentUserData = null;
+    showLoggedOut();
+    loadHomeStats();
+    loadPublicPlans();
+  }
+});
+
+function showLoggedIn() {
+  const coins = currentUserData?.coins || 0;
+  document.getElementById('navUser').innerHTML = `<span class="coin-badge">🪙 ${coins}</span><span style="font-size:12px;color:var(--text2)">${(currentUserData?.name||'').split(' ')[0]}</span>`;
+  document.getElementById('bottomNav').style.display = 'flex';
+  showPage('competitions');
+}
+
+function showLoggedOut() {
+  document.getElementById('navUser').innerHTML = `<button class="btn btn-outline btn-sm" onclick="showAuthPage('login')">Login</button><button class="btn btn-primary btn-sm" onclick="showAuthPage('register')">Join</button>`;
+  document.getElementById('bottomNav').style.display = 'none';
+  showPage('home');
+}
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + id)?.classList.add('active');
+}
+
+function switchTab(page, tab) {
+  showPage(page);
+  document.querySelectorAll('.bnav-item').forEach(b => b.classList.remove('active'));
+  document.getElementById('bnav-' + tab)?.classList.add('active');
+  activeTab = tab;
+  if (tab === 'tickets') loadMyTickets();
+  if (tab === 'profile') { loadProfile(); loadNotifications(); }
+  if (tab === 'comps') loadCompetitions();
+}
+
+function showAuthPage(mode) {
+  showPage('auth');
+  document.getElementById('registerForm').style.display = mode === 'register' ? 'block' : 'none';
+  document.getElementById('loginForm').style.display = mode === 'login' ? 'block' : 'none';
+  document.getElementById('authTitle').textContent = mode === 'register' ? 'Create Account' : 'Welcome Back';
+}
+
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.borderColor = type === 'error' ? 'var(--danger)' : type === 'success' ? 'var(--success)' : 'var(--border)';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('show'); }));
+
+// REGISTER
+async function doRegister() {
+  const name = document.getElementById('regName').value.trim();
+  const phone = document.getElementById('regPhone').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const pass = document.getElementById('regPass').value;
+  const err = document.getElementById('regError');
+  err.textContent = '';
+  if (!name || !phone || !email || !pass) { err.textContent = 'Sab fields bharein.'; return; }
+  if (pass.length < 6) { err.textContent = 'Password kam se kam 6 characters ka hona chahiye.'; return; }
+  try {
+    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    const playerId = Math.random().toString(36).substr(2, 8).toUpperCase();
+    await db.collection('users').doc(cred.user.uid).set({
+      name, phone, email, playerId,
+      coins: 0, totalWins: 0, totalEntries: 0,
+      blocked: false,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      lastSeen: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    await db.collection('stats').doc('global').set({ totalUsers: firebase.firestore.FieldValue.increment(1) }, { merge: true });
+    showToast('Account ban gaya! Welcome 🎉', 'success');
+  } catch(e) { err.textContent = friendlyErr(e.code); }
+}
+
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  const err = document.getElementById('loginError');
+  err.textContent = '';
+  try { await auth.signInWithEmailAndPassword(email, pass); }
+  catch(e) { err.textContent = friendlyErr(e.code); }
+}
+
+async function doLogout() { await auth.signOut(); showToast('Logged out.'); }
+
+function friendlyErr(code) {
+  return { 'auth/email-already-in-use': 'Email pehle se registered hai.', 'auth/invalid-email': 'Invalid email.', 'auth/weak-password': 'Password weak hai.', 'auth/user-not-found': 'Account nahi mila.', 'auth/wrong-password': 'Password galat hai.', 'auth/invalid-credential': 'Email ya password galat hai.', 'auth/too-many-requests': 'Bahut zyada attempts. Thodi der baad try karo.' }[code] || 'Kuch gadbad hui. Dobara try karo.';
+}
+
+// HOME STATS
+async function loadHomeStats() {
+  try {
+    const snap = await db.collection('stats').doc('global').get();
+    const d = snap.data() || {};
+    document.getElementById('hst-users').textContent = d.totalUsers || 0;
+    document.getElementById('hst-comps').textContent = d.totalCompetitions || 0;
+    document.getElementById('hst-winners').textContent = d.totalWinners || 0;
+    document.getElementById('hst-active').textContent = Math.max(0, d.activeNow || 0);
+
+    // Latest winner
+    const ws = await db.collection('competitions').where('status', '==', 'completed').where('winnerId', '!=', null).orderBy('winnerId').orderBy('completedAt', 'desc').limit(1).get();
+    if (!ws.empty) {
+      const w = ws.docs[0].data();
+      document.getElementById('latestWinnerDiv').innerHTML = `<div class="winner-banner"><div class="winner-trophy">🏆</div><div class="winner-name">${esc(w.winnerName)}</div><div class="text-muted text-xs mt-8">${esc(w.planName)} — #${esc(w.compId||'')}</div><div style="margin-top:8px"><span class="badge badge-gold">🪙 ${w.prizeCoins||0} Coins Won</span></div></div>`;
+    }
+  } catch(e) {}
+}
+
+// PUBLIC PLANS
+async function loadPublicPlans() {
+  const container = document.getElementById('homePlansList');
+  try {
+    const snap = await db.collection('plans').orderBy('order').get();
+    if (snap.empty) { container.innerHTML = '<div class="text-muted text-center">Abhi koi plan available nahi hai.</div>'; return; }
+    container.innerHTML = '';
+    snap.forEach(doc => {
+      const p = doc.data();
+      const div = document.createElement('div');
+      div.className = 'plan-card' + (p.featured ? ' featured' : '');
+      div.innerHTML = `
+        <div class="plan-header">
+          <div><div class="plan-name">${esc(p.name)}</div><div class="plan-prize">${esc(p.prizeDisplay)}</div><div class="plan-fee text-xs" style="color:var(--success)">Entry: ₹${p.entryFee||0}</div></div>
+          <span class="plan-badge ${p.status||'open'}">${p.status||'open'}</span>
+        </div>
+        <div class="plan-meta"><span>👥 20 Players</span><span>🧠 Quiz-based</span><span>🎫 6-digit Ticket</span></div>
+        <div class="text-muted text-xs mt-8">Login karke join karo</div>`;
+      container.appendChild(div);
+    });
+  } catch(e) { container.innerHTML = '<div class="text-muted text-center">Plans load nahi hue.</div>'; }
+}
+
+// COMPETITIONS (LOGGED IN)
+async function loadCompetitions() {
+  const container = document.getElementById('competitionsList');
+  if (!currentUser) return;
+  try {
+    const snap = await db.collection('competitions').where('status', 'in', ['open']).orderBy('createdAt', 'desc').get();
+    if (snap.empty) { container.innerHTML = '<div class="card text-center"><div class="empty-icon">🎯</div><div class="text-muted">Abhi koi competition open nahi hai. Jaldi aayega!</div></div>'; return; }
+    container.innerHTML = '';
+    snap.forEach(doc => {
+      const c = doc.data();
+      const pct = Math.min(100, ((c.participantCount || 0) / 20) * 100);
+      const joined = c.participantIds?.includes(currentUser.uid);
+      const myTicket = c.participantTickets?.[currentUser.uid];
+      const div = document.createElement('div');
+      div.className = 'plan-card';
+      div.innerHTML = `
+        <div class="plan-header">
+          <div><div class="plan-name">${esc(c.planName)}</div><div class="plan-prize">${esc(c.prizeDisplay)}</div><div class="plan-fee" style="color:var(--success);font-size:12px">Entry Fee: ₹${c.entryFee||0}</div></div>
+          <span class="plan-badge open">open</span>
+        </div>
+        <div class="plan-meta"><span>👥 ${c.participantCount||0}/20</span><span>🆔 #${esc(c.compId||doc.id.substr(0,6))}</span></div>
+        <div class="plan-progress"><div class="plan-progress-fill" style="width:${pct}%"></div></div>
+        <div class="mt-12">
+          ${joined
+            ? `<div><span class="badge badge-green">✅ Joined</span> <span style="font-size:13px;color:var(--purple2);font-weight:700;letter-spacing:2px;font-family:monospace">${myTicket||'------'}</span></div>`
+            : `<button class="btn btn-gold btn-sm" onclick="showPayModal('${doc.id}',${JSON.stringify({planName:c.planName,prizeDisplay:c.prizeDisplay,entryFee:c.entryFee||0,compId:c.compId}).replace(/"/g,"'")})">💳 Pay & Join</button>`
+          }
+        </div>`;
+      container.appendChild(div);
+    });
+
+    // Pending competitions
+    const pendingSnap = await db.collection('competitions').where('status','==','pending').get();
+    pendingSnap.forEach(doc => {
+      const c = doc.data();
+      const joined = c.participantIds?.includes(currentUser.uid);
+      if (!joined) return;
+      const div = document.createElement('div');
+      div.className = 'plan-card';
+      const myTicket = c.participantTickets?.[currentUser.uid];
+      div.innerHTML = `
+        <div class="plan-header">
+          <div><div class="plan-name">${esc(c.planName)}</div><div class="plan-prize">${esc(c.prizeDisplay)}</div></div>
+          <span class="plan-badge pending">Quiz Ready!</span>
+        </div>
+        <div class="plan-meta"><span>👥 ${c.participantCount||0}/20 ✅ Full</span></div>
+        <div class="mt-12">
+          <div class="flex gap-8 items-center">
+            <span class="badge badge-green">🎫 ${myTicket||'------'}</span>
+            <button class="btn btn-primary btn-sm" onclick="startQuiz('${doc.id}')">🧠 Start Quiz</button>
+          </div>
+        </div>`;
+      container.appendChild(div);
+    });
+
+  } catch(e) { container.innerHTML = '<div class="text-muted">Competitions load nahi hue.</div>'; console.error(e); }
+}
+
+// PAYMENT MODAL
+function showPayModal(compId, comp) {
+  const entryFee = comp.entryFee || 0;
+  document.getElementById('payModalContent').innerHTML = `
+    <div class="plan-card" style="margin-bottom:14px">
+      <div class="plan-name">${esc(comp.planName)}</div>
+      <div class="plan-prize">${esc(comp.prizeDisplay)}</div>
+      <div style="font-size:13px;color:var(--success);margin-top:4px">Entry Fee: ₹${entryFee}</div>
+    </div>
+    <div class="upi-box">
+      <div class="text-xs text-muted">UPI se payment karo</div>
+      <div class="upi-id">${ADMIN_UPI}</div>
+      <div class="text-xs" style="color:var(--success)">Account Name: ${ADMIN_NAME}</div>
+      <div class="flex gap-8" style="justify-content:center;margin-top:10px">
+        <button class="btn btn-success btn-sm" onclick="copyUPI()">📋 Copy UPI ID</button>
+        <button class="btn btn-primary btn-sm" onclick="openUPIApp(${entryFee})">📱 Open UPI App</button>
+      </div>
+    </div>
+    <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px;color:var(--gold)">
+      ⚠️ Payment karne ke baad UTR number note karo — agle step mein chahiye
+    </div>
+    <div class="pmt-step"><div class="pmt-step-num">1</div><div class="text-muted">Upar UPI ID pe ₹${entryFee} bhejo</div></div>
+    <div class="pmt-step"><div class="pmt-step-num">2</div><div class="text-muted">Transaction ka UTR/Reference number note karo</div></div>
+    <div class="pmt-step"><div class="pmt-step-num">3</div><div class="text-muted">Neeche "Submit UTR" dabaao</div></div>
+    <div class="flex gap-8 mt-16">
+      <button class="btn btn-outline" style="flex:1" onclick="closeModal('payModal')">Cancel</button>
+      <button class="btn btn-primary" style="flex:1" onclick="closeModal('payModal');showUTRModal('${compId}',${JSON.stringify(comp).replace(/"/g,"'")})">✅ Submit UTR</button>
+    </div>`;
+  openModal('payModal');
+}
+
+function copyUPI() {
+  navigator.clipboard.writeText(ADMIN_UPI).then(() => showToast('UPI ID copy ho gaya!', 'success'));
+}
+
+function openUPIApp(amount) {
+  const url = `upi://pay?pa=${ADMIN_UPI}&pn=${encodeURIComponent(ADMIN_NAME)}&am=${amount}&cu=INR&tn=LuckyTicket`;
+  window.location.href = url;
+}
+
+// UTR MODAL
+function showUTRModal(compId, comp) {
+  document.getElementById('utrModalContent').innerHTML = `
+    <div class="text-muted text-xs" style="margin-bottom:14px">UTR number aapke UPI app mein transaction details mein milega (12 digit number)</div>
+    <div class="form-group">
+      <label class="form-label">UTR / Reference Number *</label>
+      <input class="form-input" id="utrInput" type="text" placeholder="12-digit UTR number" maxlength="20">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Amount Paid (₹) *</label>
+      <input class="form-input" id="utrAmount" type="number" placeholder="${comp.entryFee||0}" value="${comp.entryFee||0}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">UPI App Used</label>
+      <select class="form-input" id="utrApp">
+        <option>PhonePe</option><option>Google Pay</option><option>Paytm</option><option>BHIM</option><option>Amazon Pay</option><option>Other</option>
+      </select>
+    </div>
+    <div class="form-error" id="utrError"></div>
+    <div class="flex gap-8 mt-16">
+      <button class="btn btn-outline" style="flex:1" onclick="closeModal('utrModal')">Back</button>
+      <button class="btn btn-gold" style="flex:1" onclick="submitUTR('${compId}',${JSON.stringify(comp).replace(/"/g,"'")})">Submit & Join</button>
+    </div>`;
+  openModal('utrModal');
+}
+
+async function submitUTR(compId, comp) {
+  const utr = document.getElementById('utrInput').value.trim();
+  const amount = document.getElementById('utrAmount').value;
+  const app = document.getElementById('utrApp').value;
+  const err = document.getElementById('utrError');
+  err.textContent = '';
+  if (!utr || utr.length < 6) { err.textContent = 'Valid UTR number daalo.'; return; }
+  if (!amount) { err.textContent = 'Amount daalo.'; return; }
+
+  // Check duplicate UTR
+  const existing = await db.collection('payments').where('utr', '==', utr).get();
+  if (!existing.empty) { err.textContent = 'Yeh UTR pehle se submit ho chuka hai.'; return; }
+
+  try {
+    // Save payment request
+    await db.collection('payments').add({
+      userId: currentUser.uid,
+      userName: currentUserData.name,
+      userPhone: currentUserData.phone,
+      competitionId: compId,
+      planName: comp.planName,
+      prizeDisplay: comp.prizeDisplay,
+      entryFee: comp.entryFee || 0,
+      utr, amount: parseFloat(amount), upiApp: app,
+      status: 'pending',
+      submittedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    // Notification
+    await db.collection('notifications').add({
+      userId: currentUser.uid,
+      title: '⏳ Payment verification pending',
+      body: `UTR ${utr} submitted. Admin verify karega aur ticket milega.`,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      read: false
+    });
+
+    closeModal('utrModal');
+    showToast('UTR submit ho gaya! Admin verify karega jaldi. 🎉', 'success');
+    loadMyTickets();
+  } catch(e) { err.textContent = 'Submit nahi ho saka. Dobara try karo.'; }
+}
+
+// MY TICKETS
+async function loadMyTickets() {
+  if (!currentUser) return;
+  const container = document.getElementById('myTicketsList');
+
+  // Pending payments
+  try {
+    const pendSnap = await db.collection('payments').where('userId','==',currentUser.uid).where('status','==','pending').get();
+    if (!pendSnap.empty) {
+      document.getElementById('pendingPaySection').style.display = 'block';
+      const list = document.getElementById('pendingPayList');
+      list.innerHTML = '';
+      pendSnap.forEach(doc => {
+        const p = doc.data();
+        list.innerHTML += `<div class="card" style="margin-bottom:8px;border-color:rgba(245,158,11,0.3)">
+          <div class="flex justify-between items-center">
+            <div><div style="font-weight:600;font-size:14px">${esc(p.planName)}</div><div class="text-xs text-muted">UTR: ${esc(p.utr)}</div><div class="text-xs text-muted">₹${p.amount} via ${esc(p.upiApp)}</div></div>
+            <span class="badge badge-gold">⏳ Pending</span>
+          </div>
+        </div>`;
+      });
+    } else {
+      document.getElementById('pendingPaySection').style.display = 'none';
+    }
+  } catch(e) {}
+
+  // Active tickets
+  try {
+    const snap = await db.collection('tickets').where('userId','==',currentUser.uid).orderBy('joinedAt','desc').get();
+    if (snap.empty) {
+      container.innerHTML = `<div class="empty"><div class="empty-icon">🎫</div><div>Koi ticket nahi abhi tak.</div><br><button class="btn btn-primary btn-sm" onclick="switchTab('competitions','comps')">Browse Competitions</button></div>`;
+      return;
+    }
+    container.innerHTML = '';
+    snap.forEach(doc => {
+      const t = doc.data();
+      container.innerHTML += `<div class="ticket">
+        <div>
+          <div class="ticket-num">${t.ticketNumber}</div>
+          <div class="text-muted text-xs">${esc(t.planName)}</div>
+          <div class="text-xs" style="color:var(--text3)">${formatDate(t.joinedAt)}</div>
+        </div>
+        <div class="ticket-info">
+          <div style="font-weight:600;color:var(--gold)">${esc(t.prizeDisplay)}</div>
+          <span class="badge badge-${t.won?'gold':t.status==='active'?'green':'purple'}">${t.won?'🏆 Won':t.status}</span>
+        </div>
+      </div>`;
+    });
+  } catch(e) { container.innerHTML = '<div class="text-muted">Tickets load nahi hue.</div>'; }
+}
+
+// PROFILE
+async function loadProfile() {
+  if (!currentUser) return;
+  try {
+    const snap = await db.collection('users').doc(currentUser.uid).get();
+    const d = snap.data();
+    document.getElementById('profileAvatar').textContent = (d.name||'P')[0].toUpperCase();
+    document.getElementById('profileName').textContent = d.name || '—';
+    document.getElementById('profilePhone').textContent = d.phone || '—';
+    document.getElementById('profileUID').textContent = d.playerId || '—';
+    document.getElementById('profileCoins').textContent = `🪙 ${d.coins||0} Coins`;
+    document.getElementById('profileWins').textContent = `🏆 ${d.totalWins||0} Wins`;
+
+    // Update nav coin badge
+    document.getElementById('navUser').innerHTML = `<span class="coin-badge">🪙 ${d.coins||0}</span><span style="font-size:12px;color:var(--text2)">${(d.name||'').split(' ')[0]}</span>`;
+
+    // Competition history
+    const hs = await db.collection('tickets').where('userId','==',currentUser.uid).orderBy('joinedAt','desc').limit(10).get();
+    const histEl = document.getElementById('compHistory');
+    if (hs.empty) { histEl.innerHTML = '<div class="text-muted text-xs">Koi competition nahi kheli abhi tak.</div>'; }
+    else {
+      histEl.innerHTML = '';
+      hs.forEach(doc => {
+        const t = doc.data();
+        histEl.innerHTML += `<div class="history-row"><div><div style="font-weight:600">${esc(t.planName)}</div><div class="text-xs text-muted">${formatDate(t.joinedAt)}</div></div><div class="text-right"><div class="text-xs" style="font-family:monospace;color:var(--purple2)">${t.ticketNumber}</div><span class="badge badge-${t.won?'gold':'purple'}">${t.won?'Won':'Entered'}</span></div></div>`;
+      });
+    }
+  } catch(e) {}
+}
+
+function copyUID() {
+  const uid = document.getElementById('profileUID').textContent;
+  navigator.clipboard.writeText(uid).then(() => showToast('Player ID copy ho gaya!', 'success'));
+}
+
+// NOTIFICATIONS
+async function loadNotifications() {
+  if (!currentUser) return;
+  try {
+    const snap = await db.collection('notifications').where('userId','==',currentUser.uid).orderBy('createdAt','desc').limit(15).get();
+    const container = document.getElementById('notifList');
+    if (snap.empty) { container.innerHTML = '<div class="text-muted text-xs">Koi notification nahi.</div>'; return; }
+    container.innerHTML = '';
+    snap.forEach(doc => {
+      const n = doc.data();
+      container.innerHTML += `<div class="notif"><div class="notif-title">${esc(n.title)}</div><div class="text-muted text-xs">${esc(n.body)}</div><div class="notif-time">${formatDate(n.createdAt)}</div></div>`;
+      if (!n.read) doc.ref.update({ read: true });
+    });
+  } catch(e) {}
+}
+
+// QUIZ
+const QUIZ_QUESTIONS = [
+  { q:"15 × 8 = ?", opts:["110","120","130","140"], ans:1 },
+  { q:"India ki capital kya hai?", opts:["Mumbai","Delhi","Kolkata","Chennai"], ans:1 },
+  { q:"1 + 1 = ?", opts:["1","2","3","11"], ans:1 },
+  { q:"Surya kitne dino mein Prithvi ka chakkar lagata hai?", opts:["30","60","90","365"], ans:3 },
+  { q:"7 × 7 = ?", opts:["42","47","49","51"], ans:2 },
+  { q:"Paani ka chemical formula kya hai?", opts:["CO2","H2O","O2","NaCl"], ans:1 },
+  { q:"Ek hafta mein kitne din hote hain?", opts:["5","6","7","8"], ans:2 },
+  { q:"Triangle mein kitne kone hote hain?", opts:["2","3","4","5"], ans:1 },
+  { q:"2 × 2 × 2 = ?", opts:["4","6","8","12"], ans:2 },
+  { q:"Prithvi ka sabse bada ocean kaunsa hai?", opts:["Atlantic","Indian","Arctic","Pacific"], ans:3 }
+];
+
+let quizState = { idx:0, score:0, questions:[], compId:null };
+
+function startQuiz(compId) {
+  const shuffled = [...QUIZ_QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 5);
+  quizState = { idx:0, score:0, questions:shuffled, compId };
+  renderQuiz();
+  openModal('quizModal');
+}
+
+function renderQuiz() {
+  const q = quizState.questions[quizState.idx];
+  document.getElementById('quizContent').innerHTML = `
+    <div class="text-muted text-xs" style="margin-bottom:6px">Question ${quizState.idx+1} of ${quizState.questions.length} • Score: ${quizState.score}</div>
+    <div style="font-size:16px;font-weight:600;margin-bottom:14px;line-height:1.4">${esc(q.q)}</div>
+    ${q.opts.map((o,i) => `<div class="quiz-option" onclick="selectAns(${i})">${esc(o)}</div>`).join('')}`;
+}
+
+function selectAns(idx) {
+  const q = quizState.questions[quizState.idx];
+  const opts = document.querySelectorAll('.quiz-option');
+  opts.forEach((o,i) => { o.style.pointerEvents='none'; if(i===q.ans) o.classList.add('correct'); else if(i===idx&&i!==q.ans) o.classList.add('wrong'); });
+  if (idx === q.ans) quizState.score++;
+  setTimeout(() => {
+    quizState.idx++;
+    if (quizState.idx < quizState.questions.length) renderQuiz();
+    else showQuizResult();
+  }, 700);
+}
+
+function showQuizResult() {
+  const pct = Math.round((quizState.score / quizState.questions.length) * 100);
+  document.getElementById('quizContent').innerHTML = `
+    <div class="text-center">
+      <div class="quiz-score">${quizState.score}/${quizState.questions.length}</div>
+      <div class="text-muted">Accuracy: ${pct}%</div>
+      <div style="font-size:32px;margin:12px 0">${pct>=80?'🏆':pct>=60?'👍':'📚'}</div>
+      <div style="font-size:14px;margin-bottom:16px">${pct>=80?'Excellent! Winning chance bahut zyada hai!':pct>=60?'Achha kiya! Admin results verify karega.':'Aur practice karo!'}</div>
+      <button class="btn btn-primary btn-block" onclick="submitQuizResult()">📤 Submit Score</button>
+    </div>`;
+}
+
+async function submitQuizResult() {
+  if (!currentUser) return;
+  try {
+    await db.collection('quizResults').add({
+      userId: currentUser.uid,
+      userName: currentUserData?.name || 'Player',
+      competitionId: quizState.compId,
+      score: quizState.score,
+      total: quizState.questions.length,
+      percentage: Math.round((quizState.score/quizState.questions.length)*100),
+      submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      verified: false, published: false
+    });
+    showToast('Score submit ho gaya! Admin verify karega. ✅', 'success');
+    closeModal('quizModal');
+  } catch(e) { showToast('Submit nahi ho saka.', 'error'); }
+}
+
+function esc(s) { return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function formatDate(ts) { if(!ts) return ''; const d=ts.toDate?ts.toDate():new Date(ts); return d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}); }
+
+// Visitor tracking
+if (currentUser) {
+  db.collection('stats').doc('global').set({ activeNow: firebase.firestore.FieldValue.increment(1) }, { merge: true });
+  window.addEventListener('beforeunload', () => db.collection('stats').doc('global').set({ activeNow: firebase.firestore.FieldValue.increment(-1) }, { merge: true }));
+}
+</script>
+</body>
+</html>
